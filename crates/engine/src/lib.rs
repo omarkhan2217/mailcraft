@@ -534,6 +534,8 @@ mod import_tree_progress_tests;
 #[cfg(test)]
 mod import_tree_tests;
 #[cfg(test)]
+mod list_from_groups_tests;
+#[cfg(test)]
 mod list_headings_tests;
 #[cfg(test)]
 mod list_in_view_tests;

@@ -177,13 +177,25 @@ pub fn shown_preview_within(s: &crate::Session, m: &Message, max_chars: usize, b
 
 /// A row's heading, compared with the last row's as it is: the words of a date's are written
 /// only for the rows a heading starts at (two date groups never have the same words).
-#[derive(PartialEq)]
 /// Pinned is the program's own group, never joined to a sender or subject that is also called
 /// "Pinned" (#1318).
 enum Heading {
     Date(DateGroup),
     Pinned,
     Words(String),
+}
+
+impl PartialEq for Heading {
+    /// Words are the same however their capitals are written, as they are sorted
+    /// ([`crate::columns::person_key`]): one sender is one group (#3539).
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Heading::Date(a), Heading::Date(b)) => a == b,
+            (Heading::Pinned, Heading::Pinned) => true,
+            (Heading::Words(a), Heading::Words(b)) => a == b || a.to_lowercase() == b.to_lowercase(),
+            _ => false,
+        }
+    }
 }
 
 impl Heading {
@@ -225,7 +237,16 @@ pub(crate) fn group_of_row(s: &Session, rows: &[Row], row: &Row) -> Option<Strin
     if s.view.sort == SortBy::Date && head.is_some_and(|r| came_back(s, r)) {
         return Some(Heading::Pinned.key(SortBy::Date));
     }
-    group_of(s, row.under.unwrap_or(row.id))
+    let id = row.under.unwrap_or(row.id);
+    // The heading of a sender's group is the name as its first row has it, which may have other
+    // capitals than this row's (#3539).
+    if s.view.sort == SortBy::From
+        && let Some(at) = rows.iter().position(|r| r.under.is_none() && r.id == id)
+        && let Some(key) = rows.iter().take(at + 1).rev().find_map(|r| r.group_key.clone())
+    {
+        return Some(key);
+    }
+    group_of(s, id)
 }
 
 /// Whether any message `row` stands for is snoozed mail that came back and hasn't been read.
